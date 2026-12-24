@@ -1,6 +1,6 @@
 #!/bin/sh
 # umami-purge: deletes Umami analytics data older than RETENTION_DAYS (PostgreSQL only).
-# Usage: purge.sh        run now, then every 24 hours (retry after 1 hour on failure)
+# Usage: purge.sh        run now, then every 24 hours (on failure: 10 retries a minute apart, then hourly)
 #        purge.sh once   run once and exit (for cron)
 # Connection: standard libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE).
 set -eu
@@ -12,14 +12,18 @@ if [ $# -eq 0 ]; then
   health_file=/tmp/umami-purge-ok
   rm -f "$health_file"
   trap 'exit 0' TERM INT
+  failed=0
   while :; do
     "$0" once &
     if wait $!; then
       touch "$health_file"
+      failed=0
       pause=86400
     else
       rm -f "$health_file"
-      pause=3600
+      # The first retries come quickly: after a server restart the database may not be up yet.
+      failed=$((failed + 1))
+      if [ "$failed" -le 10 ]; then pause=60; else pause=3600; fi
     fi
     sleep "$pause" &
     wait $!
