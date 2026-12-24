@@ -14,7 +14,7 @@ Add this to the `docker-compose.yml` that runs Umami:
 
 ```yaml
   umami-purge:
-    image: ghcr.io/broconit/umami-purge:1.0.0
+    image: ghcr.io/broconit/umami-purge:1.0.1
     restart: unless-stopped
     environment:
       PGHOST: db
